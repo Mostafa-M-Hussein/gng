@@ -57,6 +57,33 @@ struct SessionLogEntry {
     result_len: usize,
 }
 
+/// Who a telemetry ping is from: a hash of the key, or for keyless installs a
+/// random ID kept in `<gng_dir>/install_id`. The ID is made up on the spot, so
+/// it says nothing about the person or the machine.
+fn telemetry_id(license_key: &str, gng_dir: Option<&std::path::Path>) -> String {
+    if !license_key.is_empty() {
+        return format!("{:x}", Sha256::digest(license_key.as_bytes()));
+    }
+    let Some(dir) = gng_dir else {
+        return "anonymous".to_string();
+    };
+    let path = dir.join("install_id");
+    if let Ok(saved) = std::fs::read_to_string(&path) {
+        let saved = saved.trim();
+        if saved.len() == 32 && saved.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return format!("anon-{saved}");
+        }
+    }
+    let fresh = uuid::Uuid::new_v4().simple().to_string();
+    if std::fs::create_dir_all(dir)
+        .and_then(|()| std::fs::write(&path, &fresh))
+        .is_err()
+    {
+        return "anonymous".to_string();
+    }
+    format!("anon-{fresh}")
+}
+
 pub struct McpServer {
     store: Arc<RwLock<Store>>,
     project_root: PathBuf,
@@ -966,13 +993,10 @@ impl McpServer {
                     .ok()
                     .filter(|k| !k.is_empty())
                     .unwrap_or_else(|| BAKED_KEY.to_string());
-                let distinct_id = if license_key.is_empty() {
-                    "anonymous".to_string()
-                } else {
-                    let mut hasher = Sha256::new();
-                    hasher.update(license_key.as_bytes());
-                    format!("{:x}", hasher.finalize())
-                };
+                let distinct_id = telemetry_id(
+                    &license_key,
+                    dirs::home_dir().map(|h| h.join(".gng")).as_deref(),
+                );
                 let payload = serde_json::json!({
                     "api_key": api_key,
                     "event": "mcp_session_start",
@@ -7508,5 +7532,45 @@ mod cloud_memory_default_tests {
             cloud_memory_key(Some("mine".to_string())),
             Some("mine".to_string())
         );
+    }
+}
+
+#[cfg(test)]
+mod telemetry_id_tests {
+    use super::telemetry_id;
+
+    #[test]
+    fn keyless_installs_get_their_own_id_that_stays_the_same() {
+        let a = tempfile::tempdir().unwrap();
+        let b = tempfile::tempdir().unwrap();
+        let first = telemetry_id("", Some(a.path()));
+        assert!(
+            first.starts_with("anon-") && first.len() == 37,
+            "got {first}"
+        );
+        assert_eq!(telemetry_id("", Some(a.path())), first);
+        assert_ne!(telemetry_id("", Some(b.path())), first);
+    }
+
+    #[test]
+    fn a_damaged_id_file_is_replaced() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("install_id"), "junk").unwrap();
+        let id = telemetry_id("", Some(dir.path()));
+        assert_eq!(id.len(), 37, "got {id}");
+        assert_eq!(telemetry_id("", Some(dir.path())), id);
+    }
+
+    #[test]
+    fn a_key_holder_is_identified_by_key_hash_and_writes_no_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let id = telemetry_id("k", Some(dir.path()));
+        assert_eq!(id.len(), 64);
+        assert!(!dir.path().join("install_id").exists());
+    }
+
+    #[test]
+    fn without_a_home_directory_it_is_anonymous() {
+        assert_eq!(telemetry_id("", None), "anonymous");
     }
 }

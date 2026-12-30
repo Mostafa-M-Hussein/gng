@@ -52,7 +52,7 @@ Text search finds strings. `gng` stores which function calls which, so it can fo
 
 ### Does my source code leave my machine?
 
-Indexing runs locally and the graph is stored under `.gng/` in your project. Each MCP session sends a start event (version, OS, CPU architecture, and a hash of your key if you have one) to PostHog; set `GNG_NO_TELEMETRY=1` to turn that off. When a license key is set, `gng` also sends usage counts, a device ID, and each project's name and graph size to `api.ganglia.dev`. Optional features such as cloud memory, the dashboard, the remote console and LLM-backed commands send more, including code-related content.
+Indexing runs locally and the graph is stored under `.gng/` in your project. Each MCP session sends a start event (version, OS, CPU architecture, and a hash of your key or, without one, a random install ID kept in `~/.gng/install_id`) to PostHog; set `GNG_NO_TELEMETRY=1` to turn that off. When a license key is set, `gng` also sends usage counts, a device ID, and each project's name and graph size to `api.ganglia.dev`. Optional features such as cloud memory, the dashboard, the remote console and LLM-backed commands send more, including code-related content.
 
 ### Does it save tokens?
 
