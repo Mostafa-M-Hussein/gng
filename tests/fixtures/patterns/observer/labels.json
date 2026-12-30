@@ -1,0 +1,17 @@
+{
+  "tests/fixtures/patterns/observer/rust/observer_event_bus.rs": { "type": "EventBus", "observer": true },
+  "tests/fixtures/patterns/observer/rust/observer_signal.rs": { "type": "Signal", "observer": true },
+  "tests/fixtures/patterns/observer/rust/observer_subject.rs": { "type": "Subject", "observer": true },
+  "tests/fixtures/patterns/observer/rust/observer_typed_emitter.rs": { "type": "TypedEmitter", "observer": true },
+  "tests/fixtures/patterns/observer/ts/observer_event_emitter.ts": { "type": "EventEmitter", "observer": true },
+  "tests/fixtures/patterns/observer/ts/observer_store.ts": { "type": "Store", "observer": true },
+  "tests/fixtures/patterns/observer/ts/observer_subject.ts": { "type": "Subject", "observer": true },
+  "tests/fixtures/patterns/observer/ts/observer_pubsub.ts": { "type": "PubSub", "observer": true },
+
+  "tests/fixtures/patterns/observer/rust/notobserver_single_callback.rs": { "type": "ProgressReporter", "observer": false },
+  "tests/fixtures/patterns/observer/rust/notobserver_concrete_vec.rs": { "type": "Invoice", "observer": false },
+  "tests/fixtures/patterns/observer/rust/notobserver_register_no_notify.rs": { "type": "FeatureGate", "observer": false },
+  "tests/fixtures/patterns/observer/rust/notobserver_notify_no_collection.rs": { "type": "Mailer", "observer": false },
+  "tests/fixtures/patterns/observer/ts/notobserver_event_name_map.ts": { "type": "EventCatalog", "observer": false },
+  "tests/fixtures/patterns/observer/ts/notobserver_pubsub_dto.ts": { "type": "PubSubMessage", "observer": false }
+}

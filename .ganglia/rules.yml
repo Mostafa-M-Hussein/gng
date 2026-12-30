@@ -1,0 +1,123 @@
+# Ganglia's own .ganglia/rules.yml — dogfooding the custom-rules engine.
+#
+# Conventions:
+#   - All rule IDs prefixed `gang:` (the `gng:` namespace is reserved for
+#     built-in rules shipped by the analyzer itself).
+#   - Levels stay at `warning` while the App is rolling out; promote to
+#     `error` only after a sprint of seeing them fire on real PRs.
+#   - Predicates favour the graph-aware fields (has_callers, signature_changed,
+#     impact_*) over regex matching — proves the predicates earn their keep.
+
+version: 1
+rules:
+  # ---------------------------------------------------------------------------
+  # API stability
+  # ---------------------------------------------------------------------------
+
+  - id: gang:public-shape-change-with-callers
+    level: warning
+    when:
+      signature_changed: true
+      has_callers: true
+    message: |
+      A public enum / interface / type / struct / class shape changed AND
+      something in the graph references it. Review every consumer before
+      merging. Run `code_breaking_changes` for the full list.
+
+  - id: gang:remove-with-callers
+    level: warning
+    when:
+      kind: function
+      is_new: false
+      has_callers: { min: 1 }
+      missing_tests: true
+    message: |
+      Modifying an existing function that has callers but no tests.
+      Either add a test or call out the regression risk in the PR body.
+
+  # ---------------------------------------------------------------------------
+  # Blast radius
+  # ---------------------------------------------------------------------------
+
+  - id: gang:wide-blast-radius
+    level: warning
+    when:
+      impact_transitive: { min: 20 }
+    message: |
+      This change reaches ≥20 downstream symbols. Add a migration note to
+      the PR description so reviewers know what to verify downstream.
+
+  - id: gang:cross-file-ripple-untested
+    level: warning
+    when:
+      impact_files: { min: 3 }
+      missing_tests: true
+    message: |
+      Change ripples across ≥3 files and the touched symbol has no tests.
+      Add a test before merging — composite predicates so local refactors
+      with coverage don't trip this.
+
+  # ---------------------------------------------------------------------------
+  # Hot paths — the ones that hurt when they regress
+  # ---------------------------------------------------------------------------
+
+  - id: gang:hot-path-touched
+    level: warning
+    when:
+      risk_tag: "hot-path"
+    message: |
+      Hot-path symbol changed (≥10 callers in the graph). Request a senior
+      review and run the relevant benchmarks under scripts/k6/ if applicable.
+
+  - id: gang:hot-path-no-tests
+    level: warning
+    when:
+      risk_tag: "hot-path"
+      missing_tests: true
+    message: |
+      Hot-path symbol AND no tests cover it. Land a test in this PR — the
+      cost of a silent regression here is much higher than the test you'd
+      write to prevent it.
+
+  # ---------------------------------------------------------------------------
+  # Reliability & infrastructure paths
+  # ---------------------------------------------------------------------------
+
+  - id: gang:cozo-store-public-change
+    level: warning
+    when:
+      file_matches: "^src/(cozo_store|backend|store)\\.rs$"
+      kind: function
+      is_new: false
+      has_callers: { min: 3 }
+    message: |
+      Touching a load-bearing function in the graph storage layer. These
+      are the foundation everything else queries; verify migration safety
+      and run the full backend test suite.
+
+  - id: gang:mcp-handler-no-tests
+    level: warning
+    when:
+      file_matches: "^src/mcp/handlers_"
+      kind: function
+      is_new: true
+      missing_tests: true
+    message: |
+      New MCP tool handler added without tests. The handlers_*.rs modules
+      ship as the user-facing surface — at least cover the happy path and
+      one error case before merging.
+
+  # ---------------------------------------------------------------------------
+  # Diff hygiene
+  # ---------------------------------------------------------------------------
+
+  - id: gang:dead-on-arrival
+    level: info
+    when:
+      kind: function
+      is_new: true
+      has_callers: false
+    message: |
+      Newly added function with no callers yet. Fine if it's about to be
+      wired up — or if it's a test / handler / public-API entry point.
+      Otherwise consider whether you actually need it.

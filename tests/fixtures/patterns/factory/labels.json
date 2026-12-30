@@ -1,0 +1,18 @@
+{
+  "tests/fixtures/patterns/factory/rust/factory_shape.rs": { "type": "ShapeFactory", "factory": true },
+  "tests/fixtures/patterns/factory/rust/factory_logger.rs": { "type": "LoggerRegistry", "factory": true },
+  "tests/fixtures/patterns/factory/rust/factory_parser_impl_trait.rs": { "type": "create_parser", "factory": true },
+  "tests/fixtures/patterns/factory/rust/factory_arc_service.rs": { "type": "ServiceFactory", "factory": true },
+  "tests/fixtures/patterns/factory/rust/factory_rc_widget.rs": { "type": "WidgetFactory", "factory": true },
+  "tests/fixtures/patterns/factory/ts/factory_notifier.ts": { "type": "NotifierFactory", "factory": true },
+  "tests/fixtures/patterns/factory/ts/factory_transport.ts": { "type": "createTransport", "factory": true },
+  "tests/fixtures/patterns/factory/ts/factory_payment.ts": { "type": "PaymentProcessorFactory", "factory": true },
+  "tests/fixtures/patterns/factory/ts/factory_repository.ts": { "type": "makeRepository", "factory": true },
+
+  "tests/fixtures/patterns/factory/rust/notfactory_constructor.rs": { "type": "Vector3", "factory": false },
+  "tests/fixtures/patterns/factory/rust/notfactory_singleton_getter.rs": { "type": "ClockProvider", "factory": false },
+  "tests/fixtures/patterns/factory/rust/notfactory_new.rs": { "type": "Connection", "factory": false },
+  "tests/fixtures/patterns/factory/rust/notfactory_factory_floor.rs": { "type": "FactoryFloor", "factory": false },
+  "tests/fixtures/patterns/factory/ts/notfactory_create_concrete.ts": { "type": "Session", "factory": false },
+  "tests/fixtures/patterns/factory/ts/notfactory_mapper.ts": { "type": "UserMapper", "factory": false }
+}

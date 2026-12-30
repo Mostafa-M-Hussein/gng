@@ -1,0 +1,18 @@
+{
+  "tests/fixtures/patterns/strategy/rust/strategy_compressor.rs": { "type": "Compressor", "strategy": true },
+  "tests/fixtures/patterns/strategy/rust/strategy_payment.rs": { "type": "PaymentProcessor", "strategy": true },
+  "tests/fixtures/patterns/strategy/rust/strategy_sorter.rs": { "type": "Sorter", "strategy": true },
+  "tests/fixtures/patterns/strategy/rust/strategy_cache_eviction.rs": { "type": "Cache", "strategy": true },
+  "tests/fixtures/patterns/strategy/rust/strategy_text_formatter.rs": { "type": "ReportWriter", "strategy": true },
+  "tests/fixtures/patterns/strategy/ts/strategy_discount.ts": { "type": "Cart", "strategy": true },
+  "tests/fixtures/patterns/strategy/ts/strategy_validator.ts": { "type": "FormField", "strategy": true },
+  "tests/fixtures/patterns/strategy/ts/strategy_serializer.ts": { "type": "ExportService", "strategy": true },
+  "tests/fixtures/patterns/strategy/ts/strategy_pathfinder.ts": { "type": "NavAgent", "strategy": true },
+  "tests/fixtures/patterns/strategy/rust/notstrategy_observer_list.rs": { "type": "EventBus", "strategy": false },
+  "tests/fixtures/patterns/strategy/rust/notstrategy_concrete_field.rs": { "type": "ApiGateway", "strategy": false },
+  "tests/fixtures/patterns/strategy/rust/notstrategy_dto.rs": { "type": "UserProfile", "strategy": false },
+  "tests/fixtures/patterns/strategy/rust/notstrategy_stored_undelegated.rs": { "type": "PluginHolder", "strategy": false },
+  "tests/fixtures/patterns/strategy/rust/notstrategy_enum_dispatch.rs": { "type": "Calculator", "strategy": false },
+  "tests/fixtures/patterns/strategy/ts/notstrategy_concrete_dep.ts": { "type": "UserRepository", "strategy": false },
+  "tests/fixtures/patterns/strategy/ts/notstrategy_observer_array.ts": { "type": "Notifier", "strategy": false }
+}

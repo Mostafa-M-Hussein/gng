@@ -1,0 +1,184 @@
+[package]
+license = "Apache-2.0"
+name = "gng"
+version = "0.9.219"
+edition = "2024"
+description = "Ganglia — real-time code graph + MCP server for AI coding assistants"
+authors = ["Moado"]
+keywords = ["code-graph", "mcp", "ai", "tree-sitter", "ganglia"]
+categories = ["development-tools", "command-line-utilities"]
+
+[[bin]]
+name = "gng"
+path = "src/main.rs"
+
+[dependencies]
+ratatui = { version = "0.30", features = ["unstable-rendered-line-info"] }
+crossterm = "0.29"
+# Async runtime
+tokio = { version = "1.36", features = ["full"] }
+
+# Future combinators — used for catch_unwind around tool handlers so a
+# single panicking tool doesn't take down the whole MCP runtime.
+futures-util = "0.3"
+
+# File watching
+notify = { version = "6.1", features = ["serde"] }
+notify-debouncer-mini = "0.4"
+
+# Tree-sitter parsing
+tree-sitter = "0.26"
+tree-sitter-python = "0.23"
+tree-sitter-javascript = "0.23"
+tree-sitter-typescript = "0.23"
+tree-sitter-rust = "0.23"
+tree-sitter-go = "0.23"
+tree-sitter-php = "0.23"
+tree-sitter-c-sharp = "0.23"
+tree-sitter-java = "0.23"
+tree-sitter-cpp = "0.23"
+tree-sitter-c = "0.23"
+tree-sitter-ruby = "0.23"
+tree-sitter-bash = "0.23"
+tree-sitter-haskell = "0.23"
+tree-sitter-julia = "0.23"
+tree-sitter-elixir = "0.3"
+tree-sitter-swift = "0.7"
+tree-sitter-lua = "0.5"
+tree-sitter-dart = "0.2"
+tree-sitter-scala = "0.26"
+tree-sitter-zig = "1.1"
+
+# Redis/FalkorDB
+redis = { version = "0.25", features = ["tokio-comp", "connection-manager"] }
+
+# Serialization
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+# TOML — used by the install module to upsert Codex CLI's ~/.codex/config.toml.
+toml = "0.8"
+# YAML — used by the custom_rules module to parse .ganglia/rules.yml.
+serde_yaml = "0.9"
+
+# CLI
+clap = { version = "4.5", features = ["derive"] }
+
+# Logging
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+# Utils
+anyhow = "1.0"
+thiserror = "1.0"
+regex = "1.10"
+dashmap = "5.5"  # Concurrent hashmap for batch queue
+crossbeam-channel = "0.5"
+walkdir = "2.4"
+# .gitignore-aware traversal — prunes node_modules/.git/dist/build by default
+# and respects every .gitignore in the tree. Same crate ripgrep uses.
+ignore = "0.4"
+chrono = { version = "0.4", features = ["serde"] }
+dirs = "5.0"
+
+# Token counting & efficiency
+tiktoken-rs = "0.9"
+toon = "0.1"
+
+# Agent orchestration
+uuid = { version = "1.7", features = ["v4", "serde"] }
+sha2 = "0.10"
+hex = "0.4"
+crc32fast = "1.4"
+parking_lot = "0.12"  # Fast mutex/rwlock
+
+# Hashing
+md5 = "0.7"
+blake3 = "1.5"
+
+# SQL DDL parsing for ER diagram generation (gng diagrams)
+sqlparser = "0.49"
+
+# CozoDB embedded graph database (alternative to FalkorDB)
+cozo-ce = { version = "0.7.13-alpha.3", default-features = false, features = ["storage-sqlite", "rayon"] }
+# Raw SQLite access — used to set WAL mode + busy_timeout before Cozo opens the file
+sqlite = "0.36"
+
+# Web server for visualization
+axum = "0.7"
+tower-http = { version = "0.5", features = ["cors"] }
+
+# License validation
+reqwest = { version = "0.12", features = ["json", "rustls-tls"], default-features = false }
+
+# Remote-console agent (feat/remote-console only) — WebSocket client. rustls feature
+# chosen to match reqwest/sentry above so we don't drag in OpenSSL. Pinned to 0.24
+# because that line tracks tokio 1.x and is the latest stable that still pairs with
+# the rest of our stack. Off by default at runtime: agent loop only starts when
+# ~/.gng/remote/enrolled.json exists.
+tokio-tungstenite = { version = "0.24", default-features = false, features = ["connect", "rustls-tls-webpki-roots", "handshake"] }
+
+# Blocking HTTP client for embedding providers (pure sync — no internal runtime).
+# reqwest::blocking can't be used from inside an async context because its runtime
+# drop panics; ureq is a tiny alternative with no tokio involvement.
+ureq = { version = "2.10", features = ["json", "tls"] }
+
+# Code Mode — QuickJS sandbox for cg_run
+rquickjs = { version = "0.6", features = ["loader", "array-buffer"] }
+
+# Binary hardening — obfuscate hardcoded strings, authenticated encryption for cache.
+obfstr = "0.4"
+chacha20poly1305 = { version = "0.10", default-features = false, features = ["alloc"] }
+rand_core = { version = "0.6", features = ["std"] }
+
+# Cross-platform browser opener (Linux/macOS/Windows/WSL). Used by `gl login`.
+open = "5"
+
+# OS primitives: setsid + close for dispatch fd isolation.
+libc = "0.2"
+
+# Error tracking — silent no-op unless GL_SENTRY_DSN is set in env. Captures
+# panics and explicit error events; tags with version + tool name. Uses the
+# rustls-only feature set to avoid native-tls + the same TLS path as reqwest.
+sentry = { version = "0.34", default-features = false, features = ["backtrace", "contexts", "panic", "reqwest", "rustls"] }
+
+# Local embedding model for intent classification (Phase 4). ONNX-backed,
+# pure-rust ort runtime. rustls features chosen to match reqwest/sentry above
+# so we don't drag in OpenSSL or native-tls. Model downloads cache to
+# ~/.cache/huggingface/ on first use; classifier is gated behind
+# GL_INTENT_CLASSIFIER=embed AND the `embed` build feature.
+#
+# OPTIONAL because ort 2.0's bundled ONNX runtime requires glibc 2.38+,
+# which excludes Debian 12 and any older Linux. Default builds don't pull
+# this in; opt in with `cargo build --features embed` on hosts that meet
+# the glibc bar. Pattern classifier remains the default everywhere.
+fastembed = { version = "5.13", default-features = false, features = ["ort-download-binaries-rustls-tls", "hf-hub-rustls-tls"], optional = true }
+model2vec-rs = "0.2.1"
+tui-markdown = "0.3"
+
+# glibc malloc keeps the memory of large graph queries after they are freed: a
+# daemon on a 661k-node graph held 3 GB after ten `code_overview` calls, and
+# under 1 GB with jemalloc.
+[target.'cfg(target_os = "linux")'.dependencies]
+tikv-jemallocator = "0.6"
+
+[features]
+default = []
+# Embedding-based intent classifier (Phase 4). Adds ~80 MB of ONNX runtime
+# to the binary and requires glibc 2.38+ on Linux.
+embed = ["dep:fastembed"]
+
+[dev-dependencies]
+# `oneshot` requires the Service trait; http-body-util gives us .collect()
+# on the response body to read it back as bytes in tests.
+tower = { version = "0.4", features = ["util"] }
+http-body-util = "0.1"
+# Per-test temp dirs that auto-clean up. Used for tests that need an
+# isolated HOME so they don't trample real ~/.gng/memory state.
+tempfile = "3.10"
+
+[profile.release]
+opt-level = 3
+lto = "fat"           # whole-program inlining — harder to reverse-engineer
+codegen-units = 1     # single compilation unit — more aggressive optimization
+strip = "symbols"     # remove debug symbols so disassembly shows sub_0xabc, not function names
+panic = "abort"       # no unwind tables; also ~15% smaller binary

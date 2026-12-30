@@ -1,0 +1,38 @@
+{
+  "tests/fixtures/patterns/rust/singleton_oncelock.rs": { "type": "Config", "singleton": true, "god_object": false },
+  "tests/fixtures/patterns/rust/singleton_lazy_static.rs": { "type": "MetricsRegistry", "singleton": true, "god_object": false },
+  "tests/fixtures/patterns/rust/singleton_static_mut.rs": { "type": "Logger", "singleton": true, "god_object": false },
+  "tests/fixtures/patterns/rust/singleton_arc_mutex.rs": { "type": "ConnectionPool", "singleton": true, "god_object": false },
+  "tests/fixtures/patterns/rust/singleton_thread_local.rs": { "type": "RequestContext", "singleton": true, "god_object": false },
+  "tests/fixtures/patterns/ts/singleton_getinstance.ts": { "type": "ConfigService", "singleton": true, "god_object": false },
+  "tests/fixtures/patterns/ts/singleton_module_const.ts": { "type": "EventBus", "singleton": true, "god_object": false },
+  "tests/fixtures/patterns/ts/singleton_lazy_logger.ts": { "type": "Logger", "singleton": true, "god_object": false },
+  "tests/fixtures/patterns/ts/singleton_registry.ts": { "type": "PluginRegistry", "singleton": true, "god_object": false },
+  "tests/fixtures/patterns/ts/singleton_db_client.ts": { "type": "DatabaseClient", "singleton": true, "god_object": false },
+
+  "tests/fixtures/patterns/rust/godobject_app_manager.rs": { "type": "AppManager", "singleton": false, "god_object": true },
+  "tests/fixtures/patterns/rust/godobject_game_engine.rs": { "type": "GameEngine", "singleton": false, "god_object": true },
+  "tests/fixtures/patterns/rust/godobject_system_controller.rs": { "type": "SystemController", "singleton": false, "god_object": true },
+  "tests/fixtures/patterns/rust/godobject_kitchen_sink.rs": { "type": "KitchenSink", "singleton": false, "god_object": true },
+  "tests/fixtures/patterns/rust/godobject_mega_service.rs": { "type": "MegaService", "singleton": false, "god_object": true },
+  "tests/fixtures/patterns/ts/godobject_manager.ts": { "type": "ApplicationManager", "singleton": false, "god_object": true },
+  "tests/fixtures/patterns/ts/godobject_app_state.ts": { "type": "AppState", "singleton": false, "god_object": true },
+  "tests/fixtures/patterns/ts/godobject_super_controller.ts": { "type": "SuperController", "singleton": false, "god_object": true },
+  "tests/fixtures/patterns/ts/godobject_everything_service.ts": { "type": "EverythingService", "singleton": false, "god_object": true },
+  "tests/fixtures/patterns/ts/godobject_god_store.ts": { "type": "GodStore", "singleton": false, "god_object": true },
+
+  "tests/fixtures/patterns/rust/notsingleton_public_ctor.rs": { "type": "Settings", "singleton": false, "god_object": false },
+  "tests/fixtures/patterns/rust/notsingleton_factory_new.rs": { "type": "RequestBuilder", "singleton": false, "god_object": false },
+  "tests/fixtures/patterns/rust/notsingleton_static_const.rs": { "type": "Palette", "singleton": false, "god_object": false },
+  "tests/fixtures/patterns/rust/notsingleton_instance_field.rs": { "type": "WidgetHandle", "singleton": false, "god_object": false },
+  "tests/fixtures/patterns/ts/notsingleton_public_ctor.ts": { "type": "HttpConfig", "singleton": false, "god_object": false },
+  "tests/fixtures/patterns/ts/notsingleton_factory.ts": { "type": "Connection", "singleton": false, "god_object": false },
+  "tests/fixtures/patterns/ts/notsingleton_instance_field.ts": { "type": "Particle", "singleton": false, "god_object": false },
+
+  "tests/fixtures/patterns/rust/notgod_util_module.rs": { "type": "MathUtils", "singleton": false, "god_object": false },
+  "tests/fixtures/patterns/rust/notgod_small_focused.rs": { "type": "Point", "singleton": false, "god_object": false },
+  "tests/fixtures/patterns/rust/notgod_dto.rs": { "type": "UserProfileDto", "singleton": false, "god_object": false },
+  "tests/fixtures/patterns/ts/notgod_util_module.ts": { "type": "StringUtils", "singleton": false, "god_object": false },
+  "tests/fixtures/patterns/ts/notgod_dto.ts": { "type": "OrderRecordDto", "singleton": false, "god_object": false },
+  "tests/fixtures/patterns/ts/notgod_small_focused.ts": { "type": "Counter", "singleton": false, "god_object": false }
+}

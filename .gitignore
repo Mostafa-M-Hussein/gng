@@ -1,0 +1,8 @@
+/target/
+**/*.rs.bk
+.env
+.env.*
+.gng/
+.idea/
+.vscode/
+.DS_Store

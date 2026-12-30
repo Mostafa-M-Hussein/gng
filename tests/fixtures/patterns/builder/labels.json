@@ -1,0 +1,16 @@
+{
+  "tests/fixtures/patterns/builder/rust/builder_http_request.rs": { "type": "HttpRequestBuilder", "builder": true },
+  "tests/fixtures/patterns/builder/rust/builder_pizza.rs": { "type": "PizzaBuilder", "builder": true },
+  "tests/fixtures/patterns/builder/rust/builder_server_config.rs": { "type": "ServerConfigBuilder", "builder": true },
+  "tests/fixtures/patterns/builder/rust/builder_sql_query.rs": { "type": "SqlQueryBuilder", "builder": true },
+  "tests/fixtures/patterns/builder/ts/builderHttpClient.ts": { "type": "HttpClientBuilder", "builder": true },
+  "tests/fixtures/patterns/builder/ts/builderNotification.ts": { "type": "NotificationBuilder", "builder": true },
+  "tests/fixtures/patterns/builder/ts/builderFormConfig.ts": { "type": "FormConfigBuilder", "builder": true },
+  "tests/fixtures/patterns/builder/ts/builderUrl.ts": { "type": "UrlBuilder", "builder": true },
+  "tests/fixtures/patterns/builder/rust/notbuilder_fluent_query.rs": { "type": "Query", "builder": false },
+  "tests/fixtures/patterns/builder/rust/notbuilder_named_builder.rs": { "type": "StringBuilder", "builder": false },
+  "tests/fixtures/patterns/builder/rust/notbuilder_plain_setters.rs": { "type": "Account", "builder": false },
+  "tests/fixtures/patterns/builder/rust/notbuilder_single_shot.rs": { "type": "WidgetFactory", "builder": false },
+  "tests/fixtures/patterns/builder/ts/notbuilderFluentLogger.ts": { "type": "FluentLogger", "builder": false },
+  "tests/fixtures/patterns/builder/ts/notbuilderDto.ts": { "type": "UserDto", "builder": false }
+}

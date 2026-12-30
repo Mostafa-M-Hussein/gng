@@ -1,0 +1,14 @@
+{
+  "tests/fixtures/patterns/consolidate/rust/consolidate_app_config.rs": { "type": "AppConfig", "consolidate": true },
+  "tests/fixtures/patterns/consolidate/rust/consolidate_user_cache.rs": { "type": "UserCache", "consolidate": true },
+  "tests/fixtures/patterns/consolidate/rust/consolidate_conn_pool.rs": { "type": "ConnectionPool", "consolidate": true },
+  "tests/fixtures/patterns/consolidate/ts/consolidate_http_client.ts": { "type": "HttpClient", "consolidate": true },
+  "tests/fixtures/patterns/consolidate/ts/consolidate_settings_store.ts": { "type": "SettingsStore", "consolidate": true },
+  "tests/fixtures/patterns/consolidate/ts/consolidate_metrics_registry.ts": { "type": "MetricsRegistry", "consolidate": true },
+  "tests/fixtures/patterns/consolidate/rust/notconsolidate_value_point.rs": { "type": "Point", "consolidate": false },
+  "tests/fixtures/patterns/consolidate/rust/notconsolidate_single_use_cache.rs": { "type": "SessionCache", "consolidate": false },
+  "tests/fixtures/patterns/consolidate/rust/notconsolidate_thin_wrapper.rs": { "type": "DbContext", "consolidate": false },
+  "tests/fixtures/patterns/consolidate/rust/notconsolidate_error_type.rs": { "type": "RequestError", "consolidate": false },
+  "tests/fixtures/patterns/consolidate/ts/notconsolidate_value_money.ts": { "type": "Money", "consolidate": false },
+  "tests/fixtures/patterns/consolidate/ts/notconsolidate_thin_context.ts": { "type": "RequestContext", "consolidate": false }
+}
