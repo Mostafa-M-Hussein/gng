@@ -1,120 +1,80 @@
-# Ganglia
+# Ganglia (`gng`): code graph MCP server for AI coding agents
 
-> **Code graph MCP server for Claude Code, Cursor & Codex.** Gives your AI coding agent impact analysis, cross-session memory, and a real-time call graph of your codebase — fewer tokens, 100% local.
+`gng` is an open-source [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server written in Rust. It parses your project into a graph of functions, types, imports and calls, so coding agents such as Claude Code, Cursor and Codex can ask who calls a function or what a change might break, without reading file after file.
 
-[ganglia.dev](https://ganglia.dev) · [Compare](https://ganglia.dev/compare) · [Docs](https://ganglia.dev/docs) · [Tools](https://ganglia.dev/tools) · [Changelog](https://ganglia.dev/changelog)
+[Website](https://ganglia.dev) · [Docs](https://ganglia.dev/docs) · [All tools](https://ganglia.dev/tools) · [Changelog](https://ganglia.dev/changelog) · [npm](https://www.npmjs.com/package/@ganglia/cli)
 
----
+## What it does
 
-AI coding agents lose the thread on large codebases — they re-read files every turn, miss which callers a change breaks, and forget what you decided last session. **Ganglia** is a code-context MCP server that fixes all three: it builds a real-time graph of your project — every function, class, type, import and call edge — and exposes it over the Model Context Protocol so the agent asks precise structural questions instead of grepping.
-
-What sets it apart from other code-graph and RAG MCP servers:
-
-- **Impact analysis you can trust** — `code_impact` returns the blast radius of a change with a **confidence score** (decays by call distance and edge type), so the agent knows what actually breaks before it edits.
-- **Cross-session memory** — decisions, gotchas and context persist across sessions and are tied to the graph, not a scratchpad the agent forgets.
-- **Multi-agent coordination** — run a **squad** of agents in parallel git worktrees with a semantic-conflict gate that catches merges git reports as clean but that break the build.
-
-And yes, it's cheap on tokens: a multi-step query that costs ~10K tokens of file reads comes back in ~1.5K tokens of graph answers. **[Code Mode](https://ganglia.dev/docs/code-mode)** (`gng_run`) collapses the rest — chain tool calls in sandboxed JS server-side, and the LLM only sees the final result.
+- **Call graph queries:** callers, callees, traces, imports and project structure.
+- **Impact analysis:** `code_impact` lists what a change can reach, with a confidence score for each result.
+- **Search:** by text, by symbol name, or by meaning.
+- **Safe multi-file edits:** apply a batch of edits and revert it in one call.
+- **Memory across sessions:** notes and decisions stored on your machine, linked to the code.
+- **Parallel agents:** run several agents in separate git worktrees and check for merges that git accepts but that break the build.
 
 ## Install
 
-One command wires Ganglia into your AI agent — no account, no upload, zero config:
+Linux x64 and arm64. Current releases do not include macOS or Windows builds.
 
 ```bash
-npx @ganglia/cli@latest install --global
-```
-
-Or install the `gng` binary globally:
-
-```bash
-npm install -g @ganglia/cli && gng install --global
-```
-
-```bash
-# One-line installer
+npm install -g @ganglia/cli
+# or
 curl -fsSL https://ganglia.dev/install.sh | sh
 ```
 
-Claude Code, Cursor, Codex and Windsurf pick up the MCP server automatically after install.
-
-## Use
+The released binary needs a free activation key before `gng init` and `gng mcp` will run. Get one at [ganglia.dev/signup](https://ganglia.dev/signup), then:
 
 ```bash
+gng login <your-key>
 cd /your/project
-gng init .                # local-first, zero setup
-gng install --global      # wire into your AI agent
+gng init .
+gng install --global   # add the MCP server to your agent
 ```
 
-That's it. Open your agent, ask it about your codebase — it routes through the graph tools instead of reading files.
-
-For live updates while you code:
+## Build from source
 
 ```bash
-gng watch .
+git clone https://github.com/Mostafa-M-Hussein/gng
+cd gng
+cargo build --release
+cargo test
 ```
-
-## How Ganglia compares
-
-Most code-context MCP servers stop at "map the repo." Ganglia adds the layer above it — memory and coordination — that the others don't have:
-
-| | Ganglia | CodeGraph | Serena | Claude Context |
-|---|---|---|---|---|
-| Mechanism | call graph + semantic | tree-sitter → SQLite | LSP symbols | vector RAG |
-| Confidence-scored impact | ✓ | keyword | refs only | ✕ |
-| Cross-session memory | ✓ | ✕ | ✕ | ✕ |
-| Multi-agent coordination | ✓ | ✕ | ✕ | ✕ |
-| Portable features (Ganglion) | ✓ | ✕ | ✕ | ✕ |
-| Runs 100% local | ✓ | ✓ | ✓ | needs vector DB |
-
-Full, honest breakdown — including where the others win: **[ganglia.dev/compare](https://ganglia.dev/compare)**.
-
-## What's in the box
-
-- **Graph queries** — `code_callers`, `code_callees`, `code_trace`, `code_related`, `code_imports`, `code_structure`, `code_summary`
-- **Impact & refactoring** — `code_impact` (confidence-scored blast radius), `code_rename_symbol` (word-boundary safe across files)
-- **Search** — `code_grep`, `code_search`, `code_quick`, `code_semantic_search` (finds code by meaning, not keywords)
-- **Routing & types** — `code_route`, `code_route_trace`, `code_type`, `code_type_usages`, `code_schema`
-- **Memory** — `code_memory` (cross-session, local-first by default; cloud sync opt-in)
-- **Knowledge** — `code_knowledge` (graph-backed notes linked to code via ABOUT edges)
-- **Build / test / lint** — `code_build`, `code_test`, `code_lint`, `code_exec` with errors mapped to graph functions
-- **Code Mode** — `gng_run` runs sandboxed JS that calls every other tool via `gng.*` wrappers; intermediate results stay server-side
-- **Prompt components** — `code_prompt_components`, `code_prompt_component`, `code_prompt_pipeline`: prompt templates that auto-fill from the graph and chain into presets
-
-Full reference: [ganglia.dev/tools](https://ganglia.dev/tools)
 
 ## Languages
 
-Python, JavaScript, TypeScript, Rust, Go, Java, C, C++, C#, PHP, Ruby, Swift, Scala — 20+ languages via tree-sitter, plus Bash, Lua, Dart, Elixir, Haskell, Julia and Zig. Incremental parser, sub-5ms per file.
+Rust, TypeScript, JavaScript, Python, Go, Java, C, C++, C#, PHP, Ruby, Swift, Scala, Bash, Lua, Dart, Elixir, Haskell, Julia and Zig, parsed with tree-sitter.
 
-## Local-first
+## Questions
 
-The default backend is a single embedded file under `.gng/` per project. Zero external dependencies — works offline, works in CI, works in air-gapped environments. Cross-session memory falls back to a local store with semantic recall on your machine. No account required for any of this.
+### How is this different from grep or file search?
 
-A shared backend with a live web dashboard is available for teams — opt in via `gng init . --backend shared`.
+Text search finds strings. `gng` stores which function calls which, so it can follow a change through several levels of callers.
 
-## Squad — a team of AI agents
+### Does my source code leave my machine?
 
-Run several agents as a team, each in its own git worktree with the `code_*` graph tools wired in, coordinated by a **semantic-conflict gate** so parallel work doesn't silently break the build. Drive them from the terminal with **`gng squad tui`** (a lazygit-style dashboard: live roster, group chat, per-agent streaming log + diff, `/` command palette), or from the native **Ganglia Desktop** app (group chat, live streaming, Safe-mode approvals, and a remote workspace that runs a squad on an SSH host).
+Indexing runs locally and the graph is stored under `.gng/` in your project. When a license key is set, `gng` sends usage counts, a device ID, and each project's name and graph size to `api.ganglia.dev`. Optional features such as cloud memory, the dashboard, the remote console and LLM-backed commands send more, including code-related content.
+
+### Does it save tokens?
+
+Graph answers are usually much shorter than reading whole files, but there is no current, published benchmark of token savings, so this README gives no figure.
+
+### How much memory does it use?
+
+It depends on the size of the project. On a graph of about 660,000 symbols, version 0.9.219 cut peak memory for a set of eight common calls from 1.96 GB to 151 MB. Some heavier tools, such as `code_summary` and `code_dead`, still load the whole graph.
 
 ## Commands
 
 ```bash
-gng init <path>         # initialize project + write CLAUDE.md
-gng watch <path>        # live graph updates as you code
-gng mcp -p <path>       # start MCP server (used by Claude Code/Cursor)
-gng install [--global]  # wire MCP server into your agent's config
-gng stats -p <path>     # graph size, last index time
-gng squad add "<task>"  # add an AI agent (its own worktree + gng MCP)
-gng squad tui           # terminal dashboard: roster · chat · live log · diff
-gng login               # activate Pro features (cloud memory, dashboard)
+gng watch .            # keep the graph up to date while you code
+gng stats -p .         # graph size and last index time
+gng squad tui          # dashboard for parallel agents
+gng --help             # everything else
 ```
 
-`gng --help` lists everything.
+## Contributing and security
 
-## Pricing
-
-- **Free** — every graph tool, local memory, semantic search, Code Mode, impact analysis. No account required.
-- **Pro** — cross-machine memory sync, live web dashboard, and team squad coordination. [ganglia.dev/pricing](https://ganglia.dev/pricing)
+Bug reports and pull requests are welcome, especially cases where the call graph is wrong. Report security problems by email: see [SECURITY.md](SECURITY.md).
 
 ## License
 
