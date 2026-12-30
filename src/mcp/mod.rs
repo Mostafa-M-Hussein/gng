@@ -134,8 +134,6 @@ pub struct McpServer {
     token_block_threshold: usize,
     /// Ensures the auto-save fires only once per session (not on every call past threshold)
     token_block_fired: std::sync::atomic::AtomicBool,
-    /// Ensures the "not logged in" nudge is sent only once per session
-    auth_notice_sent: std::sync::Arc<std::sync::atomic::AtomicBool>,
 
     cancellations: Cancellations,
     /// Ephemeral, session-scoped reasoning graph (lazily created on first use).
@@ -375,7 +373,6 @@ impl McpServer {
                 .and_then(|v| v.parse().ok())
                 .unwrap_or(15000),
             token_block_fired: std::sync::atomic::AtomicBool::new(false),
-            auth_notice_sent: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
             cancellations: Cancellations::default(),
             remote_event_sender: std::sync::Mutex::new(None),
             quiesce: crate::daemon_health::QuiesceState::new(),
@@ -4095,21 +4092,6 @@ impl McpServer {
             return Ok(json!({ "content": [{ "type": "text", "text": msg }] }));
         }
 
-        // Auth notice — soft nudge on first tool call when not logged in
-        let auth_notice = if !self.license.is_authenticated()
-            && !self
-                .auth_notice_sent
-                .load(std::sync::atomic::Ordering::Relaxed)
-        {
-            self.auth_notice_sent
-                .store(true, std::sync::atomic::Ordering::Relaxed);
-            Some(
-                "\n\n---\nNote: No Ganglia license key is set. Graph tools work locally, but cross-session memory is unavailable.\n\nAsk the user to paste their key (free at https://ganglia.dev/signup), then run `gng login <key>` for them via Bash. After that, tell them to restart Claude Code.",
-            )
-        } else {
-            None
-        };
-
         let raw_content = match tool_name {
             "gng_run" => self.tool_gng_run(&arguments).await?,
             "code_overview" => self.tool_overview().await?,
@@ -4524,11 +4506,7 @@ impl McpServer {
         Ok(json!({
             "content": [{
                 "type": "text",
-                "text": if let Some(notice) = auth_notice {
-                    format!("{}{}", content, notice)
-                } else {
-                    content
-                }
+                "text": content
             }]
         }))
     }

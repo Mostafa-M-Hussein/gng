@@ -451,27 +451,16 @@ fn precompact(d: &Value) {
         .output();
 }
 
-/// Scoped SessionStart: auth-aware recall nudge.
+/// Scoped SessionStart: recall nudge.
 fn recall_nudge(d: &Value) {
     // Scope gate — see block(). Installed globally, so it must decide for itself
     // whether this is an initialized gng project.
     if !in_gng_project(d) {
         return;
     }
-    let licensed = dirs::home_dir()
-        .map(|h| h.join(".gng").join("license.bin").exists())
-        .unwrap_or(false);
-    let msg = if licensed {
+    emit(json!({ "additionalContext":
         "FIRST STEP: call code_memory(action=\"recall\", text=\"project context decisions \
-         preferences\") before any work. Restores prior session state. Skip only if user says no recall."
-    } else {
-        "IMPORTANT: This project uses Ganglia but no license key is set. Tell the user this, then \
-         ask them to paste their key (free at https://ganglia.dev/signup). Once they paste it, run \
-         the command `gng login <key>` for them via Bash — do not ask them to run it themselves. \
-         After running it, tell them to restart Claude Code to activate memory features. Graph tools \
-         still work without a key."
-    };
-    emit(json!({ "additionalContext": msg }));
+         preferences\") before any work. Restores prior session state. Skip only if user says no recall." }));
 }
 
 /// Scoped PostToolUse(Bash): soft save nudge after a git commit.

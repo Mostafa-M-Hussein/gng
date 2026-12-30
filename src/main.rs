@@ -1326,54 +1326,13 @@ async fn main() -> Result<()> {
         }
     }
 
-    // Login/Logout/Whoami/Tools/Help/Register/Skills are exempt from the activation
-    // gate. `gng mcp register` is also exempt — it's the same operation as
-    // `gng register`, just spelled differently. `gng skills sync` just refreshes
-    // static asset files, so it runs without an initialized graph too. Owner
-    // bypass is an obfuscated env var, intentionally undocumented.
-    let mcp_is_register = matches!(
-        &args.command,
-        Some(Commands::Mcp { path, path_flag, .. })
-            if path_flag.as_ref().map(|p| p.as_os_str() == "register").unwrap_or(false)
-                || path.as_os_str() == "register"
-    );
-    let is_gated = !mcp_is_register
-        && matches!(
-            &args.command,
-            Some(Commands::Watch { .. })
-                | Some(Commands::Mcp { .. })
-                | Some(Commands::Serve { .. })
-                | Some(Commands::Init { .. })
-                | Some(Commands::Stats { .. })
-                | Some(Commands::Analyze { .. })
-                | Some(Commands::Narrate { .. })
-                | Some(Commands::Diagrams { .. })
-                | Some(Commands::Export { .. })
-                | Some(Commands::Import { .. })
-                | Some(Commands::Install { .. })
-                | Some(Commands::Dashboard { .. })
-                | Some(Commands::Agent { .. })
-                | Some(Commands::Smelt { .. })
-                | Some(Commands::Synthesize { .. })
-        );
+    // No command needs an account. The bypass only skips the Pro-tier check in
+    // `narrate`; it is an obfuscated env var, intentionally undocumented.
     let owner_bypass = {
         let key: String = obfstr::obfstr!("GL_INTERNAL_BYPASS_Q7F3").into();
         let v = std::env::var(&key).unwrap_or_default();
         matches!(v.as_str(), "1" | "true" | "yes")
     };
-    if is_gated && !owner_bypass {
-        let cache = license::LicenseCache::load();
-        if cache.key.is_empty() {
-            eprintln!();
-            eprintln!("[ganglia] Activation required");
-            eprintln!();
-            eprintln!("  1. Sign up (free, 30 seconds):  https://ganglia.dev/signup");
-            eprintln!("  2. Copy your key from:          https://ganglia.dev/dashboard");
-            eprintln!("  3. Activate this machine:       gng login <your-key>");
-            eprintln!();
-            std::process::exit(1);
-        }
-    }
 
     match &args.command {
         Some(Commands::Watch { path }) => {
@@ -2723,15 +2682,6 @@ fn project_is_initialized(dir: &std::path::Path) -> bool {
 }
 
 async fn run_init(path: PathBuf, name: Option<String>, force: bool, backend: String) -> Result<()> {
-    // Warn early if not logged in — init still works but memory features won't
-    {
-        let cache = license::LicenseCache::load();
-        if cache.key.is_empty() {
-            eprintln!("  Not logged in. Sign up at https://ganglia.dev/signup then run: gng login");
-            eprintln!();
-        }
-    }
-
     // Validate backend choice
     if backend != "cozo" && backend != "falkor" {
         anyhow::bail!(
@@ -3875,9 +3825,8 @@ async fn run_mcp(
     // "Reconnect / Disable" buttons. So whenever we bail at startup, we want
     // that first line to tell the user exactly what to fix. Three checks, all
     // cheap, all common failure modes:
-    //   1. Not activated — license cache empty.
-    //   2. Stale daemon socket — `.sock` file exists but the owning PID is dead.
-    //   3. Stale per-project lock — `.gng/lock` exists but no live owner.
+    //   1. Stale daemon socket — `.sock` file exists but the owning PID is dead.
+    //   2. Stale per-project lock — `.gng/lock` exists but no live owner.
     // If any of these are wrong we exit early with a one-line stderr message
     // the panel can render verbatim.
     #[cfg(unix)]
@@ -4668,18 +4617,7 @@ async fn run_mcp_server(
 /// AI client's MCP panel renders on the failed row above the Reconnect button.
 #[cfg(unix)]
 fn check_mcp_startup_blockers(path: &std::path::Path) -> std::result::Result<(), String> {
-    // 1. Not activated — most common cause of a hard failure on a fresh box.
-    //    LicenseCache::load() returns a default empty cache when the file
-    //    isn't present, so a blank `key` means "user never ran `gng login`".
-    let lic = crate::license::LicenseCache::load();
-    if lic.key.is_empty() {
-        return Err(
-            "not activated — run `gng login` (or `gng login --key <your-key>` on a headless box) before starting the MCP server"
-                .into(),
-        );
-    }
-
-    // 2. Stale daemon socket — the file exists but the owning PID is dead.
+    // 1. Stale daemon socket — the file exists but the owning PID is dead.
     //    Happens when a previous daemon was SIGKILLed or panicked without
     //    cleaning up the .sock + .pid files. The owning process is gone, so the
     //    socket can never accept a connection — auto-remove it and proceed
@@ -5975,7 +5913,9 @@ fn print_tools() {
     println!(
         "  code_config        Read/write CLAUDE.md (global or local) — auto-saves changes to memory"
     );
-    println!("                     Cloud memory is off until you set GL_MEMOS_KEY or GL_MEMOS_SELF_HOSTED.");
+    println!(
+        "                     Cloud memory is off until you set GL_MEMOS_KEY or GL_MEMOS_SELF_HOSTED."
+    );
     println!();
     println!("SESSION & SMART (Layer 2, LLM-powered digests):");
     println!("  code_checkpoint    Save/restore session state in ~200 tokens (before /clear)");
