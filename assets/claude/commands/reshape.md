@@ -12,3 +12,5 @@ Use this when the SHAPE of the arguments changes (add/remove/wrap args), not jus
 4. Verify per file with `code_verify_edit(file="...")`. On any FAIL, `git restore .` and retry.
 
 For a pure rename (name only), use `code_rename_symbol` instead. For blast-radius only, use /impact.
+
+> `code_propagate` and `code_rename_symbol` are not listed by default. If you cannot call them, find the call sites with `code_grep`, edit with `code_apply_batch`, then run `code_build`.

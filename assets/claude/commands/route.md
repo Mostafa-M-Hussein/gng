@@ -7,3 +7,5 @@ Parse `$ARGUMENTS` as an optional METHOD followed by a path (default method GET)
 `code_route_trace(route="<path>", method="<METHOD>")` and present the full chain: route →
 controller/handler → service → DB. If the handler isn't found, fall back to
 `code_route(route="<path>")` to locate it.
+
+> These tools are not listed by default. Call read-only ones through `gng_run`, e.g. `return gng.code.route_trace({route: "/api/x", method: "GET"})`.

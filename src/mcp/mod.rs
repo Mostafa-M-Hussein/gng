@@ -1868,7 +1868,7 @@ impl McpServer {
                         self.capture_client_ident(request.params.as_ref());
                         self.handle_initialize().await.map_err(internal)
                     }
-                    "tools/list" => self.handle_list_tools().await.map_err(internal),
+                    "tools/list" => self.advertised_tools().await.map_err(internal),
                     "tools/call" => match self.handle_tool_call(request.params).await {
                         Ok(v) => Ok(v),
                         Err(e) => classify_tool_failure(&e),
@@ -1959,6 +1959,21 @@ impl McpServer {
         }
     }
 
+    /// `tools/list` as a client sees it. Hidden tools stay callable, because
+    /// dispatch routes by name.
+    async fn advertised_tools(&self) -> Result<Value, String> {
+        let mut listed = self.handle_list_tools().await?;
+        if crate::tool_policy::tool_surface_is_core()
+            && let Some(tools) = listed["tools"].as_array_mut()
+        {
+            tools.retain(|t| {
+                crate::tool_policy::is_core_tool(t["name"].as_str().unwrap_or(""))
+            });
+        }
+        Ok(listed)
+    }
+
+    /// Every tool this server implements, narrowed only by licence and project.
     async fn handle_list_tools(&self) -> Result<Value, String> {
         // Split into two json! blocks to avoid macro recursion limit
         let base_tools = json!([
@@ -3217,16 +3232,6 @@ impl McpServer {
             tools.retain(|t| {
                 let name = t.get("name").and_then(|n| n.as_str()).unwrap_or("");
                 crate::tool_policy::visible_under_code_mode_only(name)
-            });
-        }
-        // Phase 1 "freeze" (pick-the-spear): optionally narrow the advertised
-        // surface to CORE_TOOLS. Non-destructive + reversible — hidden tools stay
-        // callable via handle_tool_call (dispatch routes by name); this only
-        // changes discovery. Default GL_TOOL_SURFACE=full leaves everything.
-        if crate::tool_policy::tool_surface_is_core() {
-            tools.retain(|t| {
-                let name = t.get("name").and_then(|v| v.as_str()).unwrap_or("");
-                crate::tool_policy::is_core_tool(name)
             });
         }
         Ok(json!({ "tools": tools }))

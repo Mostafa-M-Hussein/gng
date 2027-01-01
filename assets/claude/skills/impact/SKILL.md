@@ -15,3 +15,5 @@ Before changing a symbol, assess the blast radius.
    which callers to update if the change is breaking.
 
 Analysis only — do not edit as part of this skill.
+
+> These tools are not listed by default. Call read-only ones through `gng_run`, e.g. `return gng.code.impact({name: "x", depth: 2})`.

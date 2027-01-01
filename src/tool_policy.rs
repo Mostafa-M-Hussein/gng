@@ -123,46 +123,30 @@ pub fn is_read_only(tool_name: &str) -> bool {
     READ_ONLY_TOOLS.contains(&tool_name)
 }
 
-/// Phase 1 "freeze" (pick-the-spear): the core tool surface. When
-/// `GL_TOOL_SURFACE=core` (see [`tool_surface_is_core`]) `tools/list` advertises
-/// ONLY these — the graph-native navigation / impact / safe-edit tools that are
-/// the product. Everything else is hidden from discovery but stays fully callable
-/// (dispatch routes by name regardless of `tools/list`), so the freeze is
-/// reversible and non-destructive. Tune this from real usage (`gng usage --tools`).
+/// The tools `tools/list` advertises by default: the ones that get used, plus
+/// the ones the hooks send agents to. Every other tool's schema would cost
+/// context on each request. Read-only ones stay reachable through `gng_run`, and
+/// `GL_TOOL_SURFACE=full` lists everything. Tune from `gng usage --tools`.
 pub const CORE_TOOLS: &[&str] = &[
-    // orient
+    // most used
+    "code_exec",
+    "code_memory",
+    "code_grep",
+    "code_apply_batch",
+    "gng_run",
+    "code_get",
     "code_overview",
     "code_files",
     "code_toc",
-    // find
-    "code_grep",
     "code_search",
-    "code_get",
-    "code_signature",
-    // graph
-    "code_context",
+    // the call graph
     "code_callers",
-    "code_callees",
-    "code_trace",
-    "code_impact",
-    // review / health (the moat)
-    "code_diff_context",
-    "code_changelog",
-    "code_dead",
-    "code_cycles",
-    "code_breaking_changes",
-    // safe edit
-    "code_apply_batch",
-    "code_verify_edit",
-    "code_propagate",
-    "code_safe_move",
-    // build / test loop
+    // where the hooks redirect shell commands
     "code_build",
     "code_test",
     "code_lint",
-    // token-efficiency entry points
-    "code_quick",
-    "gng_run",
+    "code_diff_context",
+    "code_changelog",
 ];
 
 /// Is `tool_name` part of the core "spear" surface?
@@ -170,11 +154,12 @@ pub fn is_core_tool(tool_name: &str) -> bool {
     CORE_TOOLS.contains(&tool_name)
 }
 
-/// Should `tools/list` be narrowed to [`CORE_TOOLS`]? Reads `GL_TOOL_SURFACE`
-/// (default `full` — the full surface, unchanged, until deliberately set to `core`).
+/// Should `tools/list` be narrowed to [`CORE_TOOLS`]? Yes, unless
+/// `GL_TOOL_SURFACE=full`. Read by whichever process serves the list, so a
+/// running daemon has to be restarted to pick up a change.
 pub fn tool_surface_is_core() -> bool {
-    std::env::var("GL_TOOL_SURFACE")
-        .map(|v| v.eq_ignore_ascii_case("core"))
+    !std::env::var("GL_TOOL_SURFACE")
+        .map(|v| v.eq_ignore_ascii_case("full"))
         .unwrap_or(false)
 }
 

@@ -3113,308 +3113,38 @@ fn run_mcp_self_test() {
 pub(crate) fn get_claude_md_content() -> &'static str {
     r#"# Ganglia — Code Graph MCP
 
-This project has a Ganglia MCP server. Use these tools instead of built-in file/search tools —
-they read a pre-built call graph and return structured results at a fraction of the token cost.
+This project has a Ganglia MCP server. Use it to find and edit code instead of reading whole files.
 
----
+## Session start (do not ask the user)
 
-## Session start (automatic — do not ask the user)
+1. `code_overview()` — if it reports 0 nodes it is still indexing: wait 10s and call it again. Do not run `gng watch`.
+2. `code_memory(action="recall", text="project context decisions")`
 
-1. `code_overview()` — confirm nodes > 0. If 0, the MCP server is still indexing — wait 10s and call it again. Do NOT run gng watch; the MCP server handles indexing automatically.
-2. `code_memory(action="recall", text="project context decisions preferences")` — restore prior context silently.
-3. If user mentions `/clear` or context feels empty: `code_checkpoint(action="restore")`
-4. First time in this project: `code_summary()` then `code_hotspots(type="called")`
+## Tools
 
----
-
-## Intent → workflow
-
-**Fix a bug or error**
-`code_trace(name)` → `code_test_for(name)` → fix → `code_build()` → `code_test(filter=name)`
-
-**Add a feature**
-`code_rules(scope="frontend|backend")` → `code_related(name)` → implement → `code_verify_edit(name)` → `code_build()` → `code_test()`
-
-**Rename a symbol**
-`code_impact(name, depth=2)` → `code_rename_symbol(old, new, dry_run=true)` → apply → `code_build()`
-
-**Reshape an API across all callers** (args change, not just name)
-Edit the definition first → `code_propagate(symbol)` → rewrite each callsite → `code_verify_edit(file=...)` per file
-
-**Move a function to another file** (TS/JS)
-`code_safe_move(name, to="path/file.ts", dry_run=true)` → `code_safe_move(..., dry_run=false)`
-
-**What breaks if I change X**
-`code_impact(name, depth=2)`
-
-**Explain or understand a symbol**
-`code_context(name, compact=true)` → `code_changelog(name)` → `code_related(name)`
-
-**Review a diff or PR**
-`code_diff_context()` → inspect callers of changed functions
-
-**Find dead / unused code**
-`code_dead()`
-
-**Audit before a release**
-`code_breaking_changes(base="vX.Y.Z")` → `code_cycles()` → `code_duplicates()` → `code_dead()`
-
-**Debug a build failure**
-`code_build()` → fix CRITICAL/HIGH dependents first → `code_build()` → `code_test()`
-
-**How does /api/X work end-to-end**
-`code_route_trace(route="/api/X", method="GET")`
-
-**What are this project's conventions**
-`code_rules(scope="frontend|backend|testing|all")` — call this before any frontend or backend work
-
-**Make a doc available to the team / answer from project docs**
-`doc_index(path="…")` — index a markdown/CSV/txt/etc. doc, and sync it to the web
-dashboard's Docs tab (best-effort, license-gated) so the team can browse it. To read
-indexed docs without loading the whole file:
-`doc_toc(doc_id)` → `doc_get(doc_id, section)` → `doc_query(doc_id, keyword)`.
-Prefer this over pasting file contents into the prompt.
-
-**Parallel agents — Squad (`gng squad`)**
-A squad is a team of AI agents, one per subtask, each in its own git worktree, supervised
-together. Use it for genuinely **independent** work that splits cleanly by domain/file; for
-ordered/dependent work use a single agent. Lifecycle:
-- `gng squad new "<feature>"` — decompose a feature, launch one agent per subtask.
-- `gng squad ls` — live roster: per-agent status, branch, dirty/changes.
-- `gng squad attach` / `grid` / `tui` — drive agents (one window each / tiled broadcast / dashboard).
-- `gng squad post --to <agent> "<msg>"` / `broadcast "<msg>"` — message one or all agents.
-- `gng squad master start` — optional supervisor: auto-handles routine prompts, escalates risky
-  ones (`inbox`/`answer`/`approve`/`deny`).
-- `gng squad conflicts` — file-overlap conflicts across agents (pauses the involved ones).
-- `gng squad merge` — merge clean agents into base **after** the semantic-conflict gate.
-- `gng squad kill --force` — tear down + remove all squad worktrees (use `--force` if dirty).
-
-**`gng squad tui` — dashboard keys**: sidebar = agent roster, main pane = focused transcript.
-- `1-9` jump to agent · `Tab`/`j`/`k` switch agent · `↑↓ PgUp/PgDn Home/End` + wheel scroll.
-- `Ctrl+F` find-in-transcript (`n`/`N` step matches, `Esc` clears).
-- `d` transcript/diff · `g` activity tree · `Enter`/`i` reply · `b` broadcast · `a` add agent ·
-  `r` run · `s` stop · `/` command palette · `q` quit.
-- `m` merge the focused agent — confirm/preview modal showing commits, git-clean/conflict state,
-  memories to fold, plus the semantic gate (`run_ci`). `y` merges, `n`/`Esc` cancels, `v` re-checks.
-  On confirm it merges, folds that agent's memory into this project (provenance-tagged), and
-  retires the worktree + branch.
-- Theme: a global `~/.gng/theme.toml` — set `base` (`dark`/`light`/`mono`) and override any color
-  token. `/theme` applies it live. (`NO_COLOR` / `GNG_THEME` force a base preset.)
-
-**Fold a member's memory into yours (any time, not just on merge):**
-`gng recall import --from <agent-ganglion> [--to <proj>] [--query|--category|--id|--limit|--dry-run]`
-copies engrams into the current project, provenance-tagged (`imported`, `from:<src>`, `src-id:<orig>`)
-and idempotent. Run `gng recall import` with **no** `--from` for an interactive picker. Ganglion
-names come from `gng recall list`.
-
-⚠️ **Headless gotcha:** `gng squad new`/`attach`/`grid`/`tui` need a **TTY** — they launch a
-zellij/tmux multiplexer and panic with `ENOTTY` in a non-interactive agent session. When YOU
-(an AI) run headless, do **not** call `gng squad new`; spawn background subagents (the
-platform's Agent/Task tool) for the parallel work instead — same fan-out, trackable. Reserve
-real `gng squad` for a human at an interactive terminal.
-
-**Semantic-conflict gate (before merging parallel work)**
-Git can merge clean while the build breaks (a contract change on one side breaks callers on the
-other). Always gate on:
-- `gng conductor --ci <base> <head>` — pre-merge gate; exits non-zero on a real conflict.
-- `code_worktree_conflicts` — conflicts between the current worktree and the others.
-- `code_claim_symbol(symbol)` — soft-lock a symbol so parallel agents don't clobber it.
-Use these any time more than one branch/agent touches the same code.
-
-**Planning where/how to build a feature (Conductor AI)**
-- `gng conductor --suggest "<feature>"` — ranks where in *this* codebase the feature
-  belongs (semantic when an embedding index exists, else keyword). Run this before
-  guessing which files to touch.
-- `gng conductor --plan "<feature>"` — an LLM implementation plan grounded in the real
-  code (cites actual files/symbols). Prefer this over an ungrounded plan.
-- `gng conductor --embed-index` — build the embedding index so `--suggest` ranks by
-  meaning. Needs a local ollama on `127.0.0.1:11434` — NOT `localhost`, which under
-  Remote-SSH resolves to an ssh-forwarded `::1`. Run it detached: the pass can take
-  well over an hour on a large graph, and it reports `Embedding N/TOTAL` as it goes.
-  Progress is persisted per chunk, so an interrupted run resumes rather than restarting.
-
-Matching slash commands (`/conductor-check`, `/conductor-suggest`, `/conductor-plan`) are
-written into `.claude/commands/` by `gng skills sync`.
-
----
-
----
-
-## Tool substitutions — enforced by hooks
-
-Native Read/Grep/Glob/Edit/Write/Bash on code files are **blocked** in this project by Ganglia hooks. Use the graph-native equivalent:
-
-| Instead of | Use |
+| To | Use |
 |---|---|
-| Glob, ls, find | `code_files()` or `code_toc(path)` |
-| Grep / rg / ag / ack | `code_grep(pattern, max_results=5)` |
-| Read (full file) | `code_get(name)` — use `section="signature"` when you only need the interface |
-| Edit / Write on code file | `code_apply_batch(edits=[...])` — validates against graph, atomic |
-| git diff | `code_diff_context()` |
-| git log | `code_changelog(name)` |
-| cargo build / npm run build | `code_build()` |
-| cargo test / npm test / pytest | `code_test(filter=name)` |
-| eslint / clippy / ruff | `code_lint()` |
-| shell one-off | `code_exec(cmd="...", timeout=60)` |
+| Find a symbol by name | `code_search(query)` |
+| Find text or a pattern | `code_grep(pattern, max_results=5)` |
+| Read one function or type | `code_get(name)` (`section="signature"` for the interface) |
+| List files and symbols | `code_files()`, `code_toc(path)` |
+| See who calls something | `code_callers(name)` |
+| Edit code | `code_apply_batch(edits)` |
+| Build, test, lint | `code_build()`, `code_test(filter)`, `code_lint()` |
+| Review changes and history | `code_diff_context()`, `code_changelog(name)` |
+| Run any other command | `code_exec(cmd)` |
 
-Markdown / JSON / YAML / env / CSV reads + edits pass through — no need to use code_* for those.
+## Less common analysis
 
----
+Impact, call traces, dead code, cycles, routes, schema and more are reached through `gng_run`,
+for example `return gng.code.impact({name: "x", depth: 2})`.
 
-## Pick the cheapest tool first
+To list every tool instead, set `GL_TOOL_SURFACE=full` in the server's `env` in `.mcp.json`,
+then restart the daemon and reconnect.
 
-When a question has multiple valid answers, prefer the one lower on this ladder — it always uses fewer tokens:
+## Memory
 
-1. **`code_quick(question="...")`** — natural-language router. Sends your question to a small classifier that picks the right tool. Lowest cost on the first probe; use it when you're not sure which tool fits.
-2. **`gng_run(code="…js…")` (Code Mode)** — chain 3-10 tool calls in a single sandboxed JS execution. ~10× fewer tokens than calling each tool separately when you're doing multi-step work (e.g. find symbol → read signature → fetch callers → score impact).
-3. **Smart tools — LLM digests, not raw source** (require `GL_SMART_READ=true`):
-   - `code_smart_read(name, question)` — digest of one function (~50 tokens instead of ~1,800)
-   - `code_smart_grep(pattern, question)` — synthesized answer across matches (~100 tokens instead of ~2,000)
-   - `code_smart_diff(question)` — explain what changed and its impact
-   - `code_smart_context(name)` — cached/derived context summary
-4. **Compact forms of plain tools:**
-   - `code_get(name, section="signature")` — signatures only, 86% fewer tokens
-   - `code_context(name, compact=true)` — signatures of callers + callees, 83% fewer tokens
-   - `code_grep(pattern, max_results=5)` — cap noise (default 20 is too much)
-5. **Semantic / similarity** (when you don't know the exact name):
-   - `code_semantic_search(query="...")` — find code by what it does
-   - `code_similar(name)` — find symbols structurally similar to one you have
-6. **Plain tools** — `code_get`, `code_grep`, `code_callers`, etc. — only when you need exact source for editing or precise listings.
-
-**Heuristic:** if the user is asking for understanding (not editing), default to a smart tool. If the user is asking for an action (rename, refactor), default to the workflow chain above.
-
----
-
-## Session-large checkpoint
-
-Large session (>8K tokens hint appears): `code_checkpoint(action="save")` → tell user `/clear` → `code_checkpoint(action="restore")`
-
----
-
-## Memory rules
-
-- Auto-save important findings: `code_memory(action="save", text="...")`
-- Save at session end: what was done, what's left, any gotchas
-- Do NOT write to `.claude/memory/` folder — use `code_memory` only (auto-scoped to this project)
-
----
-
-## Full tool reference
-
-| Task | Tool |
-|---|---|
-| Don't know which tool | `code_quick(question="...")` |
-| Chain multiple tools cheaply | `gng_run(code="const x = gng.code.callers(...); ...")` |
-| Project overview | `code_summary()` |
-| Architecture diagram | `code_map()` |
-| Most critical functions | `code_hotspots(type="called")` |
-| File listing | `code_files()` / `code_toc(path)` |
-| Search code by regex | `code_grep(pattern, max_results=5)` |
-| Search code by name | `code_search(query="...")` |
-| Search code by meaning | `code_semantic_search(query="...")` |
-| Find symbols similar to X | `code_similar(name)` |
-| Read a function | `code_get(name)` or `code_get(name, section="signature")` |
-| Read only the signature | `code_signature(name)` |
-| Understand a function (no edit) | `code_smart_read(name, question="...")` |
-| Synthesize an answer across matches | `code_smart_grep(pattern, question="...")` |
-| Explain a diff | `code_smart_diff(question="...")` |
-| Who calls X | `code_callers(name)` |
-| What X calls | `code_callees(name)` |
-| Context: callers + callees | `code_context(name, compact=true)` |
-| Related symbols + linked notes | `code_related(name)` |
-| Full call chain | `code_trace(name)` |
-| Impact analysis | `code_impact(name, depth=2)` |
-| Diff + caller impact | `code_diff_context()` |
-| Function git history | `code_changelog(name)` |
-| Detailed function history | `code_history(name)` |
-| Rename (preview first) | `code_rename_symbol(old, new, dry_run=true)` |
-| API reshape (all callers) | `code_propagate(symbol)` |
-| Pre-edit safety check | `code_verify_edit(name, new_body)` |
-| Apply many edits atomically | `code_apply_batch(edits=[...])` |
-| Move TS/JS function | `code_safe_move(name, to="path", dry_run=true)` |
-| Undo last apply | `code_revert(id)` |
-| Data flow into variable | `code_slice(name, variable, line)` |
-| Dead code | `code_dead()` |
-| Call-graph cycles | `code_cycles()` |
-| Duplicate functions | `code_duplicates()` |
-| API surface diff | `code_breaking_changes(base="vX.Y")` |
-| Tests for a function | `code_test_for(name)` |
-| Build | `code_build()` |
-| Test | `code_test(filter=name)` |
-| Lint | `code_lint()` |
-| Run any command (sandboxed) | `code_exec(cmd="...", timeout=60)` |
-| HTTP route → handler | `code_route(route="/api/...")` |
-| Full request chain | `code_route_trace(route, method)` |
-| DB schema | `code_schema(table)` |
-| Env var | `code_env(name)` |
-| Type definition | `code_type(name)` |
-| Type usages | `code_type_usages(name)` |
-| Module imports | `code_imports(name)` |
-| Project conventions | `code_rules(scope)` |
-| Project patterns (framework/style) | `code_patterns()` |
-| Save note about code | `code_knowledge(action="save", subject, note, links=[...])` |
-| Annotate a function | `code_annotate(name, note)` |
-| Session checkpoint | `code_checkpoint(action="save\|restore\|status")` |
-| Cross-session memory | `code_memory(action="save\|recall\|browse")` |
-| Index documentation | `doc_index()` |
-| List indexed docs | `doc_list()` |
-| Query doc graph | `doc_query(query)` |
-| Get a doc page | `doc_get(name)` |
-| Doc table of contents | `doc_toc(name)` |
-
----
-
-## Ganglion — portable, shareable features (`gng gg`, opt-in via `GL_GANGLION`)
-
-A **Ganglion** captures a feature as a portable, branch-backed, removable object — the
-symbols that make it up plus a descriptor — with graph-driven impact analysis (removing a
-feature tells you what else must go with it). Enable with `GL_GANGLION=1`.
-
-| Task | Command |
-|---|---|
-| Capture the current feature | `gng gg save` (writes immediately; `--name`/`--intent`/`--notes` optional) |
-| List saved features | `gng gg log` |
-| Remove a feature + its dependents | `gng gg rollback <name>` |
-| Set the shared registry | `gng gg remote add <url>` (a git URL, or a hosted hub URL ending `/hub`) |
-| Publish a feature | `gng gg remote push <name>` — to a hosted hub it uploads over the network authenticated with your license key; to a git remote it pushes the refs |
-| Fetch / discover published features | `gng gg remote pull <name>` / `search <q>` / `list` (git remotes today; hosted-hub CLI pull/search is rolling out — browse the hub on the web meanwhile) |
-| Narrate your reasoning while working | `gng gg chapter "<why / decision / tradeoff>"` — appends a "chapter" to the current session's book |
-| Turn on automatic book capture | `gng gg watch install` — installs the session hooks; `gng gg watch uninstall` removes them |
-| Read a feature's book | `gng gg show <name>` — renders the captured "why" + chapters |
-
-"GitHub for Ganglia": publish a feature once; a teammate pulls it into their repo with its graph context intact.
-
-### The book — automatic reasoning capture
-
-`gng gg watch install` (opt-in) makes Ganglia record *why* a feature was built, not just
-what changed:
-
-- **As you work**, narrate decisions with `gng gg chapter "<why this / what tradeoff>"` —
-  one or two sentences per meaningful step, the *why*, not a recap of the diff. Each call
-  adds a chapter to the current session's book.
-- **At session end**, if new commits landed since the last feature, a `Stop` hook summarizes
-  the session and assembles your chapters into a **book** stored on the feature. The book
-  travels with the feature through `remote push`/`pull`, so whoever pulls it later — a
-  teammate or an AI — gets the reasoning, not just the diff.
-- **Read it back** with `gng gg show <name>`, or let a future session recall it for context.
-
-The `gng gg auto-capture` and `gng gg session-pointer` commands are hook targets — the
-installed hooks call them; you never run them by hand.
-
----
-
-## Deliberation (multi-domain or security-sensitive tasks)
-
-Use before implementing tasks that touch multiple domains, require architectural decisions, or involve security:
-
-```
-deliberation_start(task="Refactor auth middleware to support OAuth")
-deliberation_opinion(session_id, expert="architect", understanding="...", approach="...", concerns=[...], confidence=0.85)
-deliberation_opinion(session_id, expert="security", ...)
-deliberation_result(session_id)
-```
-
-Experts: `architect`, `security`, `database`, `api`, `performance`, `testing`, `devops`, `critic`
+Save decisions worth keeping with `code_memory(action="save", text="...")`.
 "#
 }
 

@@ -31,6 +31,8 @@ gng init .
 gng install --global   # add the MCP server to your agent
 ```
 
+Your agent sees 16 tools by default, to keep its context small. Set `GL_TOOL_SURFACE=full` in the server's `env` and restart the daemon to list every tool.
+
 ## Build from source
 
 ```bash
