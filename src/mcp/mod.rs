@@ -116,9 +116,6 @@ pub struct McpServer {
     local_memory_lock: std::sync::Mutex<()>,
     /// Code health findings — dead code, hotspots, large functions
     deadgame: std::sync::Mutex<crate::deadgame::DeadGame>,
-    /// Ensure the "no scan yet" nudge fires only once per session
-    deadgame_nudge_sent: std::sync::atomic::AtomicBool,
-    deadgame_badge_sent: std::sync::atomic::AtomicBool,
     /// Weak self-reference — set in run() so &self handlers can obtain Arc<Self>
     /// for tasks like the Code Mode sandbox that need an owned Arc.
     self_arc: std::sync::OnceLock<std::sync::Weak<McpServer>>,
@@ -374,8 +371,6 @@ impl McpServer {
             agenda: std::sync::Mutex::new(agenda),
             local_memory_lock: std::sync::Mutex::new(()),
             deadgame: std::sync::Mutex::new(deadgame),
-            deadgame_nudge_sent: std::sync::atomic::AtomicBool::new(false),
-            deadgame_badge_sent: std::sync::atomic::AtomicBool::new(false),
             self_arc: std::sync::OnceLock::new(),
             session_graph: std::sync::Mutex::new(None),
             last_capture: std::sync::Mutex::new(None),
@@ -4467,60 +4462,6 @@ impl McpServer {
                         content,
                         pending.len(),
                         items.join("\n")
-                    )
-                } else {
-                    content
-                }
-            } else {
-                content
-            }
-        } else {
-            content
-        };
-
-        // DeadGame badge — shown once per session only (not on every call).
-        // Skip if output is JSON — appending text after JSON breaks JSON.parse() in gng_run/Code Mode.
-        let content_is_json =
-            content.trim_start().starts_with('{') || content.trim_start().starts_with('[');
-        let content = if tool_name != "code_deadgame"
-            && !tool_name.starts_with("code_plan")
-            && !content_is_json
-        {
-            if let Ok(dg) = self.deadgame.lock() {
-                let unreviewed = dg.unreviewed();
-                if !unreviewed.is_empty() && !self.deadgame_badge_sent.swap(true, Ordering::Relaxed)
-                {
-                    let summary: Vec<String> = unreviewed
-                        .iter()
-                        .take(3)
-                        .map(|f| {
-                            format!(
-                                "  {} [{}] {} ({})",
-                                f.severity.icon(),
-                                f.id,
-                                f.symbol,
-                                f.kind.label()
-                            )
-                        })
-                        .collect();
-                    let extra = if unreviewed.len() > 3 {
-                        format!("\n  … and {} more", unreviewed.len() - 3)
-                    } else {
-                        String::new()
-                    };
-                    format!(
-                        "{}\n\n---\nDeadGame: {} unreviewed finding(s):\n{}{}\n\
-                         code_deadgame(action=\"show\") for details.",
-                        content,
-                        unreviewed.len(),
-                        summary.join("\n"),
-                        extra
-                    )
-                } else if dg.needs_scan() && !self.deadgame_nudge_sent.swap(true, Ordering::Relaxed)
-                {
-                    format!(
-                        "{}\n\n---\nDeadGame: no scan yet — run code_deadgame(action=\"scan\") to detect dead code and hotspots.",
-                        content
                     )
                 } else {
                     content
