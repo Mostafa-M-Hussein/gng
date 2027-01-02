@@ -1587,7 +1587,7 @@ dependencies = [
 
 [[package]]
 name = "gng"
-version = "0.9.223"
+version = "0.9.224"
 dependencies = [
  "anyhow",
  "axum",

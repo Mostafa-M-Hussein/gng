@@ -1007,10 +1007,29 @@ impl McpServer {
             .unwrap_or("all")
             .to_string();
 
+        // Ranking lists only the matching lines, so don't ask for context there:
+        // every line that comes back is then a match, and nothing has to guess.
+        let context = if ranked { 0 } else { context };
+
+        // A path that exists is searched directly. Anything else is treated as
+        // a fragment of a path; a glob alone misses folders such as `src/inner`.
+        let relative = std::path::Path::new(path_filter);
+        let inside_project = relative
+            .components()
+            .all(|c| matches!(c, std::path::Component::Normal(_)));
+        let direct =
+            !path_filter.is_empty() && inside_project && self.project_root.join(relative).exists();
+        let (target, fragment) = if direct {
+            (self.project_root.join(relative), "")
+        } else {
+            (self.project_root.clone(), path_filter)
+        };
+
         // Use ripgrep if available, fallback to grep
         let (cmd, args_vec) = if Command::new("rg").arg("--version").output().is_ok() {
             let mut args = vec![
                 "-n".to_string(), // line numbers
+                "-H".to_string(), // file name, also when searching one file
                 "--color=never".to_string(),
                 "-C".to_string(),
                 context.to_string(),           // context lines
@@ -1018,24 +1037,30 @@ impl McpServer {
                 "-e".to_string(),
                 pattern.to_string(),
             ];
-            if !path_filter.is_empty() {
+            if !fragment.is_empty() {
                 args.push("-g".to_string());
-                args.push(format!("*{}*", path_filter));
+                // A glob containing `/` is anchored unless it starts with `**/`.
+                args.push(if fragment.contains('/') {
+                    format!("**/*{}*", fragment)
+                } else {
+                    format!("*{}*", fragment)
+                });
             }
-            args.push(self.project_root.to_string_lossy().to_string());
+            args.push(target.to_string_lossy().to_string());
             ("rg", args)
         } else {
             let mut args = vec![
-                "-Ern".to_string(),       // extended regex + recursive + line numbers
+                "-ErnH".to_string(),      // extended regex, recursive, line numbers, file name
                 format!("-C{}", context), // context lines
                 "-m100".to_string(),      // get more for ranking
+                "-e".to_string(),
                 pattern.to_string(),
             ];
-            if !path_filter.is_empty() {
+            if !fragment.is_empty() {
                 args.push("--include".to_string());
-                args.push(format!("*{}*", path_filter));
+                args.push(format!("*{}*", fragment));
             }
-            args.push(self.project_root.to_string_lossy().to_string());
+            args.push(target.to_string_lossy().to_string());
             ("grep", args)
         };
 
@@ -1146,9 +1171,10 @@ impl McpServer {
 
     pub(super) fn rank_grep_results(&self, output: &str, pattern: &str) -> Vec<GrepMatch> {
         let mut matches: Vec<GrepMatch> = Vec::new();
-        let pattern_lower = pattern.to_lowercase();
+        let word = regex::Regex::new(&format!(r"\b(?:{})\b", pattern)).ok();
 
-        // Parse grep output (format: file:line:content or file-line-content for context)
+        // Every line is a match (`file:line:content`): the search engine has
+        // already applied the pattern, which may be a regex.
         for line in output.lines() {
             // Skip context separator lines
             if line == "--" {
@@ -1164,12 +1190,6 @@ impl McpServer {
             let file = parts[0].to_string();
             let line_num = parts[1].parse::<u32>().unwrap_or(0);
             let content = parts[2].to_string();
-            let content_lower = content.to_lowercase();
-
-            // Skip if this is a context line (doesn't contain match)
-            if !content_lower.contains(&pattern_lower) {
-                continue;
-            }
 
             // Calculate score
             let mut score = 0i32;
@@ -1180,31 +1200,27 @@ impl McpServer {
             }
 
             // Word boundary match: +15
-            let word_pattern = format!(r"\b{}\b", regex::escape(pattern));
-            if regex::Regex::new(&word_pattern)
-                .map(|re| re.is_match(&content))
-                .unwrap_or(false)
-            {
+            if word.as_ref().is_some_and(|re| re.is_match(&content)) {
                 score += 15;
             }
 
             // Definition patterns: +30
-            let match_type = if content.contains("fn ") && content.contains(pattern) {
+            let match_type = if content.contains("fn ") {
                 score += 30;
                 "fn def"
-            } else if content.contains("def ") && content.contains(pattern) {
+            } else if content.contains("def ") {
                 score += 30;
                 "def"
-            } else if content.contains("class ") && content.contains(pattern) {
+            } else if content.contains("class ") {
                 score += 30;
                 "class"
-            } else if content.contains("struct ") && content.contains(pattern) {
+            } else if content.contains("struct ") {
                 score += 30;
                 "struct"
-            } else if content.contains("interface ") && content.contains(pattern) {
+            } else if content.contains("interface ") {
                 score += 25;
                 "interface"
-            } else if content.contains("type ") && content.contains(pattern) {
+            } else if content.contains("type ") {
                 score += 20;
                 "type"
             } else if content.contains("const ")
@@ -2953,6 +2969,51 @@ pub fn double(x: i32) -> i32 { add(x, x) }
     }
 
     // ── tool_grep ─────────────────────────────────────────────────────────────
+
+    fn grep_fixture() -> (tempfile::TempDir, McpServer) {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("src/inner")).unwrap();
+        std::fs::write(
+            dir.path().join("src/inner/a.rs"),
+            "fn alpha_signup() {\n    let x = std::env::var(\"X\");\n}\nfn beta() {\n    alpha_signup();\n}\n",
+        )
+        .unwrap();
+        let cozo = crate::cozo_store::CozoStore::new_in_memory().unwrap();
+        let s = McpServer::new(crate::backend::Store::Cozo(cozo), dir.path().to_path_buf());
+        (dir, s)
+    }
+
+    async fn grep(args: serde_json::Value) -> String {
+        let (_dir, s) = grep_fixture();
+        s.tool_grep(&args).await.unwrap()
+    }
+
+    #[tokio::test]
+    async fn tool_grep_finds_regex_matches() {
+        let out = grep(json!({ "pattern": "nothing_here|alpha_\\w+\\(" })).await;
+        assert!(out.contains("Found 2 matches"), "got: {out}");
+    }
+
+    #[tokio::test]
+    async fn tool_grep_kind_filter_works_with_a_regex() {
+        let out = grep(json!({ "pattern": "alpha_(signup)", "kind": "def" })).await;
+        assert!(out.contains("Found 1 matches"), "got: {out}");
+        assert!(out.contains("[fn def]"), "got: {out}");
+    }
+
+    #[tokio::test]
+    async fn tool_grep_does_not_report_context_lines_as_matches() {
+        let out = grep(json!({ "pattern": "beta", "context": 3 })).await;
+        assert!(out.contains("Found 1 matches"), "got: {out}");
+    }
+
+    #[tokio::test]
+    async fn tool_grep_can_be_limited_to_a_folder_or_a_file() {
+        for path in ["src/inner", "src/inner/a.rs", "a.rs", "inner/a.rs"] {
+            let out = grep(json!({ "pattern": "beta", "path": path })).await;
+            assert!(out.contains("Found 1 matches"), "path {path}: {out}");
+        }
+    }
 
     #[tokio::test]
     async fn tool_grep_missing_pattern_errors() {
